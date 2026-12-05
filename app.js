@@ -12,50 +12,66 @@ const todayButton = document.querySelector("#today-button");
 const materialsDialog = document.querySelector("#materials-dialog");
 const materialsTitle = document.querySelector("#materials-title");
 const materialsDescription = document.querySelector("#materials-description");
+const materialsTopic = document.querySelector("#materials-topic");
+const materialsQuestions = document.querySelector("#materials-questions");
 const materialsLink = document.querySelector("#materials-link");
 const materialsPreview = document.querySelector("#materials-preview");
 const materialsCloseButton = document.querySelector("#materials-close");
 
 const courseMaterials = [
   {
+    id: "business-law",
     pattern: /хозяйственное право/i,
     title: "Хозяйственное право",
     source: "Учебная программа для специальности «Экономическое право», 2023",
     path: "./materials/business-law.pdf",
+    firstPage: 62,
   },
   {
+    id: "civil-procedure",
     pattern: /гражданский процесс|гражд\.\s*проц\./i,
     title: "Гражданский процесс",
     source: "Учебная программа для специальности «Экономическое право», 2026",
     path: "./materials/civil-procedure.pdf",
+    firstPage: 33,
   },
   {
+    id: "civil-law-part-2",
     pattern: /гражданское право \(часть 2\)|гражд\.\s*право \(часть 2\)/i,
     title: "Гражданское право (часть 2)",
     source: "Учебная программа для специальности «Экономическое право», 2025",
     path: "./materials/civil-law-part-2.pdf",
+    firstPage: 30,
   },
   {
-    pattern: /криминалистика/i,
+    id: "criminalistics",
+    pattern: /^[ \t]*(?:криминалистика|крим[-.][ \t]*ка)(?=[ \t\r\n]|$)/i,
     title: "Криминалистика",
     source: "Учебно-методическая карта для специальности «Экономическое право»",
     path: "./materials/criminalistics.pdf",
+    firstPage: 1,
   },
   {
+    id: "accounting-and-audit",
     pattern: /бухгалтерский учет и аудит|БУиА/i,
     title: "Бухгалтерский учет и аудит",
     source: "Учебная программа для специальности «Экономическое право», 2023",
     path: "./materials/accounting-and-audit.pdf",
+    firstPage: 30,
   },
   {
-    pattern: /финансы и финансовый рынок/i,
+    id: "finance-and-financial-market",
+    pattern: /^[ \t]*(?:финансы и финансовый рынок|фифр)(?=[ \t\r\n]|$)/i,
     title: "Финансы и финансовый рынок",
     source: "Учебная программа для специальности «Экономическое право», 2025",
     path: "./materials/finance-and-financial-market.pdf",
+    firstPage: 11,
   },
 ];
 
 let schedule;
+let questionPages;
+let questionCatalog;
 let selectedWeek = "";
 let selectedDay = 0;
 
@@ -149,17 +165,134 @@ function materialForEntry(entry) {
   return courseMaterials.find((material) => material.pattern.test(entry.subject));
 }
 
+function topicNumbers(value) {
+  const parts = value.replace(/[–—]/g, "-").split(",");
+  const numbers = [];
+
+  for (const part of parts) {
+    const trimmed = part.trim();
+    const range = trimmed.match(/^(\d+)-(\d+)$/);
+    if (range) {
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      if (end < start || end - start > 100) return [];
+      for (let number = start; number <= end; number += 1) numbers.push(String(number));
+      continue;
+    }
+
+    const number = trimmed.match(/^(\d+(?:\.\d+)?)$/);
+    if (!number) return [];
+    numbers.push(number[1]);
+  }
+
+  return numbers.sort((a, b) => Number(a) - Number(b));
+}
+
+function questionPageFor(material, topic) {
+  const subject = questionPages?.subjects?.[material.id];
+  if (!subject || !topic) return null;
+
+  const requestedTopics = topicNumbers(topic.replace(/^Тема\s+/i, ""));
+  if (requestedTopics.length === 0) return null;
+  const requestedKey = requestedTopics.join(",");
+  const topicGroups = Object.entries(subject.topics)
+    .map(([code, page]) => ({ topics: topicNumbers(code), page }))
+    .filter((group) => group.topics.length > 0);
+
+  const exactGroup = topicGroups.find((group) => group.topics.join(",") === requestedKey);
+  if (exactGroup) return exactGroup.page;
+
+  const parentTopics = [...new Set(requestedTopics.map((number) => number.split(".")[0]))]
+    .sort((a, b) => Number(a) - Number(b));
+  if (parentTopics.join(",") !== requestedKey) {
+    const parentGroup = topicGroups.find(
+      (group) => group.topics.join(",") === parentTopics.join(","),
+    );
+    if (parentGroup) return parentGroup.page;
+  }
+
+  const pageTopics = parentTopics.length !== requestedTopics.length
+    ? parentTopics
+    : requestedTopics;
+  if (pageTopics.length === 1) {
+    const containingGroup = topicGroups
+      .filter((group) => group.topics.length <= 3 && group.topics.includes(pageTopics[0]))
+      .sort((a, b) => a.topics.length - b.topics.length)[0];
+    if (containingGroup) return containingGroup.page;
+  }
+
+  const componentPages = pageTopics.map((number) => subject.topics[number]);
+  if (componentPages.every((page) => Number.isInteger(page)) && new Set(componentPages).size === 1) {
+    return componentPages[0];
+  }
+
+  return null;
+}
+
+function questionEntryFor(material, topic, type) {
+  const typeKey = type === "Лекция"
+    ? "lecture"
+    : type === "Семинар"
+      ? "seminar"
+      : type === "Практическое занятие"
+        ? "practical"
+        : "";
+  const subject = questionCatalog?.subjects?.[material.id];
+  if (!subject || !topic || !typeKey) return null;
+
+  const requestedTopics = topicNumbers(topic.replace(/^Тема\s+/i, ""));
+  if (requestedTopics.length === 0) return null;
+
+  const matches = Object.entries(subject.topics)
+    .map(([code, entry]) => ({
+      topics: topicNumbers(code),
+      entry,
+    }))
+    .filter(
+      (group) =>
+        group.topics.length > 0 &&
+        group.topics.join(",") === requestedTopics.join(","),
+    );
+  if (matches.length !== 1) return null;
+
+  const questions = matches[0].entry.questions?.[typeKey];
+  if (!Array.isArray(questions) || questions.length === 0) return null;
+  return { page: questions[0].page, questions };
+}
+
 function openMaterials(entry, material, type) {
   const topic = topicLabel(entry);
-  materialsTitle.textContent = `Материалы: ${material.title}`;
+  const questionEntry = questionEntryFor(material, topic, type);
+  const sourcePage = questionPageFor(material, topic);
+  const page = questionEntry?.page || sourcePage || material.firstPage;
+  const column = type === "Лекция"
+    ? "лекции"
+    : type === "Семинар"
+      ? "семинарские занятия"
+      : "практические занятия";
+  materialsTitle.textContent = `Вопросы по теме: ${material.title}`;
   materialsDescription.textContent = [
     type,
     topic,
     material.source,
   ].filter(Boolean).join(" · ");
-  materialsLink.href = material.path;
-  materialsPreview.src = material.path;
-  materialsPreview.title = `Учебная программа: ${material.title}`;
+  materialsTopic.textContent = questionEntry
+    ? `Вопросы ниже дословно перенесены из колонки «${column}» методички.`
+    : sourcePage
+      ? `Тема и тип занятия указаны по расписанию. Точный список вопросов для этой пары подтвердить не удалось; открыта соответствующая страница методички.`
+      : `Тема и тип занятия указаны по расписанию. Точный список вопросов и строку темы подтвердить не удалось; открыта первая страница методички.`;
+  materialsQuestions.replaceChildren();
+  if (questionEntry) {
+    const list = makeElement("ul", "materials-question-list");
+    questionEntry.questions.forEach((question) => {
+      list.append(makeElement("li", "", question.text));
+    });
+    materialsQuestions.append(list);
+  }
+  materialsLink.href = `${material.path}#page=${page}`;
+  materialsLink.textContent = `Открыть методичку на странице ${page}`;
+  materialsPreview.src = `${material.path}#page=${page}`;
+  materialsPreview.title = `Методичка: ${material.title}, страница ${page}`;
   materialsDialog.showModal();
   materialsCloseButton.focus();
 }
@@ -225,10 +358,11 @@ function makeLessonCard(entry, showDate = false) {
 
   const material = materialForEntry(entry);
   const type = lessonType(entry);
-  if (material && type) {
-    const materialButton = makeElement("button", "lesson-materials-button", "Вопросы и темы");
+  if (material && type && topicLabel(entry)) {
+    const materialButton = makeElement("button", "lesson-materials-button", "Узнать вопросы");
     materialButton.type = "button";
     materialButton.setAttribute("aria-haspopup", "dialog");
+    materialButton.setAttribute("aria-label", `Узнать вопросы: ${material.title}, ${topicLabel(entry)}, ${type}`);
     materialButton.addEventListener("click", () => openMaterials(entry, material, type));
     content.append(materialButton);
   }
@@ -307,6 +441,8 @@ function selectToday() {
 
 async function loadSchedule() {
   try {
+    await loadQuestionPages();
+    await loadQuestionCatalog();
     const response = await fetch("./schedule-data.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`Schedule request failed: ${response.status}`);
     const data = await response.json();
@@ -333,6 +469,36 @@ async function loadSchedule() {
     console.error("Unable to load schedule.", error);
     lessonCount.textContent = "";
     showEmptyState("Не удалось загрузить расписание", "Обновите страницу. Если ошибка повторится, сообщите администратору.", true);
+  }
+}
+
+async function loadQuestionCatalog() {
+  try {
+    const response = await fetch("./materials/question-catalog.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Question catalog request failed: ${response.status}`);
+    const data = await response.json();
+    if (data.version !== 2 || typeof data.subjects !== "object" || data.subjects === null) {
+      throw new Error("Question catalog is missing or invalid.");
+    }
+    questionCatalog = data;
+  } catch (error) {
+    console.error("Unable to load question catalog.", error);
+    questionCatalog = null;
+  }
+}
+
+async function loadQuestionPages() {
+  try {
+    const response = await fetch("./materials/question-pages.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Question page index request failed: ${response.status}`);
+    const data = await response.json();
+    if (data.version !== 1 || typeof data.subjects !== "object" || data.subjects === null) {
+      throw new Error("Question page index is missing or invalid.");
+    }
+    questionPages = data;
+  } catch (error) {
+    console.error("Unable to load question page index.", error);
+    questionPages = null;
   }
 }
 

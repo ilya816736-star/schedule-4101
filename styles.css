@@ -658,6 +658,32 @@ select:focus-visible {
   line-height: 1.6;
 }
 
+.materials-topic {
+  margin: 0 0 12px;
+  padding: 11px 13px;
+  border-left: 3px solid #9dc8bf;
+  border-radius: 0 5px 5px 0;
+  background: #f4faf8;
+  color: #526669;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.materials-question-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0 0 0 22px;
+  color: #43565a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.materials-question-list li {
+  padding-left: 3px;
+  overflow-wrap: anywhere;
+}
+
 .materials-link {
   display: inline-block;
   margin-bottom: 12px;
