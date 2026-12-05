@@ -604,6 +604,77 @@ select:focus-visible {
   white-space: pre-line;
 }
 
+.lesson-materials-button {
+  margin-top: 12px;
+  padding: 7px 10px;
+  border: 1px solid #cde2dc;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.lesson-materials-button:hover {
+  border-color: #9dc8bf;
+  background: #dcefe9;
+}
+
+.materials-dialog {
+  width: min(940px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(92vh, 900px);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgb(22 43 43 / 28%);
+}
+
+.materials-dialog::backdrop {
+  background: rgb(20 35 36 / 55%);
+}
+
+.materials-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.materials-dialog-header h2 {
+  margin: 8px 0 0;
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+
+.materials-description {
+  margin: 12px 0 8px;
+  color: #647276;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.materials-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--accent-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.materials-preview {
+  display: block;
+  width: 100%;
+  height: min(68vh, 680px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f5f7f6;
+}
+
 .empty-state,
 .loading-state {
   display: grid;
@@ -876,6 +947,21 @@ select:focus-visible {
     flex-direction: column;
     gap: 2px;
     font-size: 10px;
+  }
+
+  .materials-dialog {
+    width: calc(100vw - 20px);
+    max-height: 94vh;
+    padding: 16px;
+    border-radius: 8px;
+  }
+
+  .materials-dialog-header h2 {
+    font-size: 18px;
+  }
+
+  .materials-preview {
+    height: 62vh;
   }
 
   .page-footer {

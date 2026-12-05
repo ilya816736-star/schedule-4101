@@ -9,6 +9,51 @@ const lessonCount = document.querySelector("#lesson-count");
 const previousWeekButton = document.querySelector("#previous-week");
 const nextWeekButton = document.querySelector("#next-week");
 const todayButton = document.querySelector("#today-button");
+const materialsDialog = document.querySelector("#materials-dialog");
+const materialsTitle = document.querySelector("#materials-title");
+const materialsDescription = document.querySelector("#materials-description");
+const materialsLink = document.querySelector("#materials-link");
+const materialsPreview = document.querySelector("#materials-preview");
+const materialsCloseButton = document.querySelector("#materials-close");
+
+const courseMaterials = [
+  {
+    pattern: /хозяйственное право/i,
+    title: "Хозяйственное право",
+    source: "Учебная программа для специальности «Экономическое право», 2023",
+    path: "./materials/business-law.pdf",
+  },
+  {
+    pattern: /гражданский процесс|гражд\.\s*проц\./i,
+    title: "Гражданский процесс",
+    source: "Учебная программа для специальности «Экономическое право», 2026",
+    path: "./materials/civil-procedure.pdf",
+  },
+  {
+    pattern: /гражданское право \(часть 2\)|гражд\.\s*право \(часть 2\)/i,
+    title: "Гражданское право (часть 2)",
+    source: "Учебная программа для специальности «Экономическое право», 2025",
+    path: "./materials/civil-law-part-2.pdf",
+  },
+  {
+    pattern: /криминалистика/i,
+    title: "Криминалистика",
+    source: "Учебно-методическая карта для специальности «Экономическое право»",
+    path: "./materials/criminalistics.pdf",
+  },
+  {
+    pattern: /бухгалтерский учет и аудит|БУиА/i,
+    title: "Бухгалтерский учет и аудит",
+    source: "Учебная программа для специальности «Экономическое право», 2023",
+    path: "./materials/accounting-and-audit.pdf",
+  },
+  {
+    pattern: /финансы и финансовый рынок/i,
+    title: "Финансы и финансовый рынок",
+    source: "Учебная программа для специальности «Экономическое право», 2025",
+    path: "./materials/finance-and-financial-market.pdf",
+  },
+];
 
 let schedule;
 let selectedWeek = "";
@@ -86,6 +131,39 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+function lessonType(entry) {
+  const lines = entry.subject.split(/\r?\n/).map((line) => line.trim());
+  if (lines.some((line) => /лекция/i.test(line))) return "Лекция";
+  if (lines.some((line) => /(?:^|\s)пр\s*$/i.test(line))) return "Практическое занятие";
+  if (lines.some((line) => /(?:^|\s)с\s*$/i.test(line))) return "Семинар";
+  return "";
+}
+
+function topicLabel(entry) {
+  const withMarker = entry.subject.match(/(?:^|\s)т\.?\s*([\d][\d.,\s–-]*)(?=\s|$)/i);
+  const topic = withMarker || entry.subject.match(/(?:^|\s)([\d]+(?:[.,][\d]+)*(?:\s*[-–,]\s*[\d]+(?:[.,][\d]+)*)?)\s+(?:с|пр)(?:\s|$)/i);
+  return topic ? `Тема ${topic[1].trim().replace(/\s+/g, "")}` : "";
+}
+
+function materialForEntry(entry) {
+  return courseMaterials.find((material) => material.pattern.test(entry.subject));
+}
+
+function openMaterials(entry, material, type) {
+  const topic = topicLabel(entry);
+  materialsTitle.textContent = `Материалы: ${material.title}`;
+  materialsDescription.textContent = [
+    type,
+    topic,
+    material.source,
+  ].filter(Boolean).join(" · ");
+  materialsLink.href = material.path;
+  materialsPreview.src = material.path;
+  materialsPreview.title = `Учебная программа: ${material.title}`;
+  materialsDialog.showModal();
+  materialsCloseButton.focus();
+}
+
 function showEmptyState(title, message, isError = false) {
   scheduleList.replaceChildren();
   const state = makeElement("div", `empty-state${isError ? " error-state" : ""}`);
@@ -143,6 +221,16 @@ function makeLessonCard(entry, showDate = false) {
     const details = makeElement("div", "lesson-details");
     lines.slice(1).forEach((line) => details.append(makeElement("span", "", line)));
     content.append(details);
+  }
+
+  const material = materialForEntry(entry);
+  const type = lessonType(entry);
+  if (material && type) {
+    const materialButton = makeElement("button", "lesson-materials-button", "Вопросы и темы");
+    materialButton.type = "button";
+    materialButton.setAttribute("aria-haspopup", "dialog");
+    materialButton.addEventListener("click", () => openMaterials(entry, material, type));
+    content.append(materialButton);
   }
 
   article.append(timeBlock, content);
@@ -271,6 +359,13 @@ nextWeekButton.addEventListener("click", () => {
 
 todayButton.addEventListener("click", selectToday);
 searchInput.addEventListener("input", renderSchedule);
+materialsCloseButton.addEventListener("click", () => materialsDialog.close());
+materialsDialog.addEventListener("close", () => {
+  materialsPreview.removeAttribute("src");
+});
+materialsDialog.addEventListener("click", (event) => {
+  if (event.target === materialsDialog) materialsDialog.close();
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey) {
     const active = document.activeElement;
